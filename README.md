@@ -1,8 +1,8 @@
 # Squeeze screenshots into the smallest PNG, 27 November 2026
 
 [![make.fun](https://make.fun/badge/png-squeeze-01-run-20261127.svg)](https://make.fun/bounty/png-squeeze-01-run-20261127)
-[![rank](https://make.fun/badge/png-squeeze-01-run-20261127/sinker234/png-squeeze-01-run-20261127-entry-v4/rank.svg)](https://make.fun/bounty/png-squeeze-01-run-20261127)
-[![reward](https://make.fun/badge/png-squeeze-01-run-20261127/sinker234/png-squeeze-01-run-20261127-entry-v4/reward.svg)](https://make.fun/bounty/png-squeeze-01-run-20261127)
+[![rank](https://make.fun/badge/png-squeeze-01-run-20261127/sinker234/png-squeeze-01-run-20261127-entry-v5/rank.svg)](https://make.fun/bounty/png-squeeze-01-run-20261127)
+[![reward](https://make.fun/badge/png-squeeze-01-run-20261127/sinker234/png-squeeze-01-run-20261127-entry-v5/reward.svg)](https://make.fun/bounty/png-squeeze-01-run-20261127)
 
 An entry for [make.fun's "Squeeze screenshots into the smallest PNG, 27 November 2026" bounty](https://make.fun/bounty/png-squeeze-01-run-20261127) ($100 in USDC, 50 paid places).
 
@@ -24,12 +24,15 @@ If you like make.fun, sign up with my referral link: https://make.fun/r/1c94brae
   every (length-symbol, distance) option via segmented match records
   (a shorter-but-closer match inside a length symbol's range is no longer
   dropped), 4-byte match extension, a 131k-bucket hash table, one cheap lazy
-  pass (chain 64) to learn the dynamic-Huffman cost model, DP chain depth
-  768, and a block-size sweep (64K / 256K / 1M) at encode time, keeping the
-  smallest actual stream. Once a match of length ≥ 64 is found the
-  remaining chain is capped at 24 candidates: a 64+ match is already near
-  optimal for the DP, and walking the rest of the chain costs ~1.4B steps
-  a set for almost nothing.
+  pass (chain 64) to learn the dynamic-Huffman cost model, and per-instance
+  chain allocation by the screen's byte estimate (scale < 20,000 → chain
+  3072; < 70,000 → chain 4096; else 768 — deep chains only pay on
+  small-scale instances). The second-tier chain cut is off (CUT2_LEN
+  effectively infinite): it was pure loss once the parse ran in WASM.
+  At encode time, zopfli-style block splitting: a bit-cost model of the
+  encoder picks the best fixed block size, then greedy split insertion on
+  a 32 KiB grid keeps splits that lower the modelled total — the stream
+  is encoded once with the chosen bounds.
 - **Inline-WASM matcher (new in v4)**: the DP optimal parse runs in a
   small WebAssembly module embedded as base64 inside `main.ts` and
   instantiated at runtime (Node 22 has WebAssembly built in; no network,
@@ -42,34 +45,40 @@ If you like make.fun, sign up with my referral link: https://make.fun/r/1c94brae
   implementation (same result, slower).
 - **Deterministic**: fixed work budgets, no clock reads, no randomness —
   two executions write byte-identical outputs. One run over the practice
-  set of 8 takes ~18 s wall single-CPU on this VM (limit 60 s).
+  set of 8 takes ~31 s wall single-CPU on this VM (limit 60 s).
 
-This is v4 of the entry. v3 (732,341) is at
+This is v5 of the entry. v4 (732,341) is at
+[sinker234/png-squeeze-01-run-20261127-entry-v4](https://github.com/sinker234/png-squeeze-01-run-20261127-entry-v4);
+v3 (732,341) is at
 [sinker234/png-squeeze-01-run-20261127-entry-v3](https://github.com/sinker234/png-squeeze-01-run-20261127-entry-v3);
 v2 (734,177) is at
 [sinker234/png-squeeze-01-run-20261127-entry-v2](https://github.com/sinker234/png-squeeze-01-run-20261127-entry-v2);
 v1 (722,636) is at
 [sinker234/png-squeeze-01-run-20261127-entry](https://github.com/sinker234/png-squeeze-01-run-20261127-entry).
-v4 keeps v3's score exactly and halves its runtime: v3's ~37 s run was
-rejected at grading for timing out (`run_completes` failed), and v2's
-~45 s run timed out the same way, while v1's ~34 s run passed — so the
-grader's CPU is substantially slower than this VM and the entry must
-finish with a wide margin. v4 runs in ~18 s single-CPU here.
+v5 gains +25,683 points over v4 by spending the runtime v4 saved: CUT2
+off (+3,014), per-instance chain allocation (deep chains only where
+they pay), and zopfli-style block splitting (+~3,250). v4 keeps v3's
+score exactly and halves its runtime: v3's ~37 s run was rejected at
+grading for timing out (`run_completes` failed), and v2's ~45 s run
+timed out the same way, while v1's ~34 s run passed — so the grader's
+CPU is substantially slower than this VM and the entry must finish with
+a margin. v5 runs in ~31 s single-CPU here, under v1's ~34 s known-pass
+point.
 
 ## Practice-set score (kit's official scorer)
 
 | instance | theme | bytes | scale | points |
 |----------|-------|------:|------:|-------:|
-| i001 | flat | 12,101 | 13,547 | 737.8 |
-| i002 | rich | 49,698 | 55,063 | 731.6 |
-| i003 | alpha | 97,936 | 107,892 | 728.2 |
-| i004 | grey | 97,817 | 110,521 | 743.3 |
-| i005 | flat | 16,274 | 18,669 | 752.2 |
-| i006 | rich | 172,419 | 185,295 | 713.0 |
-| i007 | alpha | 59,366 | 64,285 | 717.7 |
-| i008 | grey | 24,060 | 26,807 | 735.0 |
+| i001 | flat | 11,364 | 13,547 | 774.1 |
+| i002 | rich | 46,921 | 55,063 | 765.2 |
+| i003 | alpha | 97,019 | 107,892 | 733.9 |
+| i004 | grey | 97,445 | 110,521 | 745.5 |
+| i005 | flat | 14,892 | 18,669 | 801.5 |
+| i006 | rich | 171,897 | 185,295 | 714.9 |
+| i007 | alpha | 55,451 | 64,285 | 758.3 |
+| i008 | grey | 22,619 | 26,807 | 770.8 |
 
-**Score: 732,341** (mean 732.3 points; every instance answered exactly and
+**Score: 758,024** (mean 758.0 points; every instance answered exactly and
 below its scale size, which alone scores 666.7). The house baseline is
 make.fun's own fixed-paeth 1.0.0.
 
@@ -92,20 +101,20 @@ node <kit>/program/scorer/score.ts
 
 ## Verification (practice set, this commit)
 
-- Official scorer via `grade-local --driver process`: **732,341**,
+- Official scorer via `grade-local --driver process`: **758,024**,
   `passed: 1`, `answered: 8/8`, every instance exact — run twice, both
   runs the same `scores.json` and the same `result_sha256`, and the
   kit's L1 regrade reproduced the outputs byte for byte.
 - Determinism: two full runs write byte-identical outputs (checked with
-  `cmp` on all 8 instances), and the v4 outputs are byte-identical to
-  the v3 outputs on all 8 instances.
-- Runtime: ~18 s wall under `taskset -c 0` (single CPU, simulating the
-  grader) for the set of 8 on this VM — 18.15 s and 18.39 s on two runs
-  (limit 60 s). v3 took 37–38 s on the same measure.
-- vs v3: same score (732,341 → 732,341), ~19 s faster. vs v2: −1,836
-  points (734,177 → 732,341) in exchange for finishing inside the wall:
-  v2 and v3 were both rejected at grading for timing out, so their live
-  scores were 0.
+  `cmp` on all 8 instances, and by the kit's L1 regrade).
+- Runtime: ~31 s wall under `taskset -c 0` (single CPU, simulating the
+  grader) for the set of 8 on this VM — 30.8 s on the parent's
+  independent run, 31.36 s / 31.16 s on the builder's two runs
+  (limit 60 s). v4 took ~18 s on the same measure.
+- vs v4: +25,683 points (732,341 → 758,024), ~13 s slower but still
+  under v1's ~34 s known-pass point. vs v3: +25,683 points as well
+  (v3 = v4 = 732,341). v2 and v3 were both rejected at grading for
+  timing out, so their live scores were 0.
 
 ## Parameter sweep (practice set, official scorer, same VM)
 
@@ -121,8 +130,12 @@ node <kit>/program/scorer/score.ts
 | DP chain 768, lazy 64, 2nd cut at 64, cap 48 | 733,092 | ~38 s |
 | DP chain 768, lazy 64, 2nd cut at 64, cap 24 (v3) | 732,341 | ~37 s |
 | **DP chain 768, lazy 64, 2nd cut at 64, cap 24, WASM parse (v4)** | **732,341** | **~18 s** |
+| **CUT2 off, per-instance chain, zopfli-style block split (v5)** | **758,024** | **~31 s** |
 
-Rejected in v4: brute-force filter stride 2 (saved ~1.6 s, cost 2,221
+Rejected in v5: cost-model iteration (+2,617 pts for +9.5 s, 2nd iter
++664 for +10 s); lazy-cost re-screening of filter choices (the lazy
+proxy mis-ranks candidates); runner-up filter re-check (only i006
++665 B for ~+7 s). Rejected in v4: brute-force filter stride 2 (saved ~1.6 s, cost 2,221
 pts — i003 +556 B, i004 +2,376 B); lazy chain 32 / 16 (cost +398 /
 +267 IDAT bytes for ~0.7 s); per-instance chain caps by scale estimate
 (no time saved, −1,357 pts); distance-1 run fast-path (no time saved,
